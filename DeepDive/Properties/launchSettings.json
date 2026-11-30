@@ -3,6 +3,10 @@
     "Deep Dive": {
       "commandName": "Project"
     },
+    "Deep Dive Render Check": {
+      "commandName": "Project",
+      "commandLineArgs": "--check-render"
+    },
     "Deep Dive Demo": {
       "commandName": "Project",
       "commandLineArgs": "--demo"

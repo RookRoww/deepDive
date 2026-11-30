@@ -9,6 +9,12 @@ internal static class Program
     {
         ApplicationConfiguration.Initialize();
 
+        if (args.Contains("--check-render", StringComparer.OrdinalIgnoreCase))
+        {
+            RenderProbe.RunAsync().GetAwaiter().GetResult();
+            return;
+        }
+
         if (args.Contains("--demo", StringComparer.OrdinalIgnoreCase))
         {
             Application.Run(new MainForm(new SessionStore(),
