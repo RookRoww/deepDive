@@ -10,6 +10,8 @@ internal sealed class MainForm : Form
     private readonly Label _empty;
     private bool _busy;
 
+    public bool SwitchRequested { get; private set; }
+
     public MainForm(IStore store, string? sessionNotice)
     {
         _store = store;
@@ -47,6 +49,19 @@ internal sealed class MainForm : Form
         _newButton.Click += (_, _) => EditSpace(null);
         header.Controls.Add(heading, 0, 0);
         header.Controls.Add(_newButton, 1, 0);
+        if (store is RenderStore)
+        {
+            header.ColumnCount = 3;
+            header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+            var switchProfile = DashboardStyle.Button("Switch profile", false);
+            switchProfile.Click += (_, _) =>
+            {
+                if (_busy) return;
+                SwitchRequested = true;
+                Close();
+            };
+            header.Controls.Add(switchProfile, 2, 0);
+        }
         content.Controls.Add(header, 0, 0);
 
         if (sessionNotice is not null)

@@ -29,9 +29,14 @@ internal static class Program
         {
             try
             {
-                using var remote = new RenderStore();
-                if (ChooseProfile(remote))
-                    Application.Run(new MainForm(remote, sessionNotice: null));
+                while (true)
+                {
+                    using var remote = new RenderStore();
+                    if (!ChooseProfile(remote)) break;
+                    using var dashboard = new MainForm(remote, sessionNotice: null);
+                    Application.Run(dashboard);
+                    if (!dashboard.SwitchRequested) break;
+                }
             }
             catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
             {
@@ -69,14 +74,52 @@ internal static class Program
         finally { gate.ReleaseMutex(); }
     }
 
+
+    private sealed record LocalProfile(Guid Id, string Name, bool NeedsSetup = false)
+    {
+        public override string ToString() => Name;
+    }
+
+    private static string ProfileDirectory => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments), "Deep Dive", "Profiles");
+
+    private static void PublishProfile(LocalProfile profile)
+    {
+        Directory.CreateDirectory(ProfileDirectory);
+        var path = Path.Combine(ProfileDirectory, $"{profile.Id:D}.profile");
+        try
+        {
+            using var marker = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+        }
+        catch (IOException) when (File.Exists(path)) { }
+    }
+
+    private static List<LocalProfile> ProfilesOnComputer(RenderStore store, LocalProfile own)
+    {
+        var choices = new List<LocalProfile> { own };
+        if (!own.NeedsSetup) PublishProfile(own);
+        if (!Directory.Exists(ProfileDirectory)) return choices;
+        var seen = new HashSet<Guid> { own.Id };
+        foreach (var file in Directory.EnumerateFiles(ProfileDirectory, "*.profile"))
+        {
+            if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "D", out var id) || !seen.Add(id))
+                continue;
+            // The server supplies the display name and checks the selected profile's password.
+            if (store.ProfileName(id) is { Length: > 0 } name)
+                choices.Add(new LocalProfile(id, name));
+        }
+        return choices;
+    }
+
     private static bool ChooseProfile(RenderStore store)
     {
-        var id = WindowsProfileId();
-        var name = store.ProfileName(id);
-        bool register = name is null;
+        var ownId = WindowsProfileId();
+        var ownName = store.ProfileName(ownId);
+        var own = new LocalProfile(ownId, ownName ?? Environment.UserName, ownName is null);
+        var choices = ProfilesOnComputer(store, own);
         using var form = new Form
         {
-            Text = register ? "Set up your profile" : "Sign in to Deep Dive",
+            Text = "Sign in to Deep Dive",
             StartPosition = FormStartPosition.CenterScreen, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
             FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false
         };
@@ -85,37 +128,55 @@ internal static class Program
             FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoSize = true, Padding = new Padding(16)
         };
         form.Controls.Add(panel);
-        void Label(string text) => panel.Controls.Add(new Label { Text = text, AutoSize = true });
-        Label(register ? "Your Windows profile" : "Select your profile");
+        Label AddLabel(string text)
+        {
+            var label = new Label { Text = text, AutoSize = true };
+            panel.Controls.Add(label);
+            return label;
+        }
+        AddLabel("Select your profile");
         var profiles = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
-        profiles.Items.Add(name ?? Environment.UserName);
-        if (register) profiles.SelectedIndex = 0;
+        profiles.Items.AddRange(choices.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToArray());
         panel.Controls.Add(profiles);
-        Label(register ? "Create a password (12–128 characters)" : "Password");
+        var prompt = AddLabel("Password");
         var password = new TextBox { Width = 300, UseSystemPasswordChar = true, MaxLength = 128 };
         panel.Controls.Add(password);
+        var confirmLabel = AddLabel("Confirm password");
         var confirm = new TextBox { Width = 300, UseSystemPasswordChar = true, MaxLength = 128 };
-        using var confirmation = confirm;
-        if (register)
-        {
-            Label("Confirm password");
-            panel.Controls.Add(confirm);
-        }
-        var submit = new Button { Text = register ? "Create profile" : "Sign in", AutoSize = true, Enabled = false };
+        panel.Controls.Add(confirm);
+        var submit = new Button { Text = "Sign in", AutoSize = true };
         panel.Controls.Add(submit);
-        void Update() => submit.Enabled = profiles.SelectedIndex >= 0 && password.TextLength > 0 &&
-            (!register || (password.TextLength >= 12 && password.Text == confirm.Text));
-        profiles.SelectedIndexChanged += (_, _) => Update();
+
+        void Update()
+        {
+            var selected = profiles.SelectedItem as LocalProfile;
+            bool setup = selected?.NeedsSetup == true;
+            prompt.Text = setup ? "Create a password (12–128 characters)" : "Password";
+            confirm.Visible = confirmLabel.Visible = setup;
+            submit.Text = setup ? "Create profile" : "Sign in";
+            submit.Enabled = selected is not null && password.TextLength > 0 &&
+                (!setup || (password.TextLength >= 12 && password.Text == confirm.Text));
+        }
+        profiles.SelectedIndexChanged += (_, _) =>
+        {
+            password.Clear();
+            confirm.Clear();
+            Update();
+        };
         password.TextChanged += (_, _) => Update();
         confirm.TextChanged += (_, _) => Update();
+        if (choices.Count == 1 && own.NeedsSetup) profiles.SelectedIndex = 0;
+        Update();
         submit.Click += (_, _) =>
         {
+            if (profiles.SelectedItem is not LocalProfile selected) return;
             try
             {
-                store.SignIn(id, (string)profiles.SelectedItem!, password.Text, register);
+                store.SignIn(selected.Id, selected.Name, password.Text, selected.NeedsSetup);
+                if (selected.NeedsSetup) PublishProfile(selected with { NeedsSetup = false });
                 form.DialogResult = DialogResult.OK;
             }
-            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException)
+            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
             {
                 MessageBox.Show(form, ex.Message, "Could not sign in");
                 password.SelectAll();
