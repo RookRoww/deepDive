@@ -3,6 +3,10 @@
     "Deep Dive": {
       "commandName": "Project"
     },
+    "Deep Dive LocalDB Test": {
+      "commandName": "Project",
+      "commandLineArgs": "--localdb"
+    },
     "Deep Dive Render Check": {
       "commandName": "Project",
       "commandLineArgs": "--check-render"

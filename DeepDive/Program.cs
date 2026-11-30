@@ -22,31 +22,30 @@ internal static class Program
             return;
         }
 
-        string? configuredName = Environment.GetEnvironmentVariable("DEEPDIVE_DB_NAME")?.Trim();
-        string databaseName = string.IsNullOrEmpty(configuredName) ? "DeepDive" : configuredName;
-        var localStore = new LocalDbStore(new DbConnector(databaseName));
+        if (!args.Contains("--localdb", StringComparer.OrdinalIgnoreCase))
+        {
+            try
+            {
+                using var remote = new RenderStore();
+                Application.Run(new MainForm(remote, "Render PostgreSQL"));
+            }
+            catch (InvalidOperationException ex)
+            {
+                MessageBox.Show(ex.Message, "Render setup required");
+            }
+            return;
+        }
 
-        IStore store = localStore;
-        string? sessionNotice = null;
+        var local = new LocalDbStore(new DbConnector(
+            Environment.GetEnvironmentVariable("DEEPDIVE_DB_NAME")?.Trim() is { Length: > 0 } name ? name : "DeepDive"));
         try
         {
-            string[] requiredCodes = ["APP", "FOLDER", "WEBSITE"];
-            var codes = localStore.GetTypes().Select(ItemRules.Code).ToHashSet();
-            if (!requiredCodes.All(codes.Contains))
-                throw new InvalidOperationException("The import must include APP, FOLDER, and WEBSITE action types.");
-            localStore.GetSpaces();
-            localStore.CheckResultTable();
+            local.CheckResultTable();
+            Application.Run(new MainForm(local, "LocalDB latency test"));
         }
-        catch (Exception exception) when (exception is SqlException or InvalidOperationException or InvalidCastException
-            or System.ComponentModel.Win32Exception)
+        catch (Exception ex) when (ex is SqlException or InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            store = new SessionStore();
-            sessionNotice = $"Demo mode. LocalDB database '{databaseName}' is unavailable. Changes last until you close Deep Dive.";
-            MessageBox.Show(
-                $"Deep Dive will open in demo mode. To save changes across sessions, import the database into your Windows account’s LocalDB instance and reopen Deep Dive.\n\n{exception.Message}",
-                "LocalDB unavailable", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            MessageBox.Show(ex.Message, "LocalDB unavailable");
         }
-
-        Application.Run(new MainForm(store, sessionNotice));
     }
 }
