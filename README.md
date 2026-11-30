@@ -12,7 +12,7 @@ You can reopen the editor from the results window to repair an action. A missing
 
 ## Save workspaces on Render
 
-Select **Deep Dive** to use the hosted database. Set the Windows user variable `DEEPDIVE_API_URL` to `https://deepdive-api-r9k9.onrender.com` and set `DEEPDIVE_ACCESS_TOKEN` to the access token provisioned for that user. Restart Visual Studio after setting these values. Each Windows user needs their own token mapped to their account in the service configuration.
+Select **Deep Dive**. On first use, set a password for your Windows profile. Next time, select your profile and enter your password to open your workspaces.
 
 Select **Deep Dive Render Check** to time three requests from this computer to the service and database. The **Deep Dive LocalDB Test** profile uses the local SQL Server database for comparison.
 
