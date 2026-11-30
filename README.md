@@ -12,11 +12,13 @@ You can reopen the editor from the results window to repair an action. A missing
 
 ## Use an imported database
 
-Import the supplied database into your current Windows account's `(localdb)\MSSQLLocalDB` instance using SQL Server tooling. Use the database name `DeepDive`. If your import has another name, set the `DEEPDIVE_DB_NAME` environment variable and restart Visual Studio before running.
+For local testing, import a compatible SQL Server database into your current Windows account's `(localdb)\MSSQLLocalDB` instance using SQL Server tooling. Use the database name `DeepDive`. If your import has another name, set the `DEEPDIVE_DB_NAME` environment variable and restart Visual Studio before running.
 
 The **Deep Dive** launch profile connects using Windows authentication. The project expects the imported schema to contain `dbo.Workspaces`, `dbo.WorkspaceActions`, `dbo.ActionTypes`, and `dbo.LaunchResults` with the columns from the project ERD. The imported `ActionTypes` must contain rows whose `TypeCode` values are `APP`, `FOLDER`, and `WEBSITE`. The app uses their actual database IDs.
 
 Each Windows account imports into its own LocalDB instance. The app opens the existing database and uses it to save workspaces and launch results. If the database is unavailable or the expected schema is missing, the app explains the problem and opens in demo mode.
+
+The scripts under `DeepDive/DatabaseScripts` target PostgreSQL. `setup.sql` drops existing project tables before creating them. Reserve it for a fresh or disposable database. `stored_procedures.sql` defines the server routines and `queries.sql` contains parameterized query examples.
 
 ## Project structure
 
