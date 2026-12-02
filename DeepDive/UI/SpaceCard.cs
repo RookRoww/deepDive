@@ -2,20 +2,25 @@ namespace DeepDive;
 
 internal static class DashboardStyle
 {
-    public static readonly Color Background = Color.FromArgb(243, 246, 251);
-    public static readonly Color Text = Color.FromArgb(23, 38, 66);
-    public static readonly Color SecondaryText = Color.FromArgb(71, 85, 105);
-    public static readonly Color Blue = Color.FromArgb(37, 99, 235);
+    public static readonly Color Background = Color.FromArgb(179, 217, 224);
+    public static readonly Color Text = Color.FromArgb(0, 76, 112);
+    public static readonly Color SecondaryText = Color.FromArgb(2, 11, 28);
+    public static readonly Color Blue = Color.FromArgb(0, 76, 112);
     public static readonly Color Border = Color.FromArgb(215, 223, 235);
 
     public static Button Button(string text, bool primary = false)
     {
         var button = new Button
         {
-            Text = text, AutoSize = true, MinimumSize = new Size(0, 34),
-            Margin = new Padding(0, 0, 6, 0), Padding = new Padding(8, 1, 8, 1),
-            FlatStyle = FlatStyle.Flat, BackColor = primary ? Blue : Color.White,
-            ForeColor = primary ? Color.White : Text, UseVisualStyleBackColor = false
+            Text = text,
+            AutoSize = true,
+            MinimumSize = new Size(0, 34),
+            Margin = new Padding(0, 0, 6, 0),
+            Padding = new Padding(8, 1, 8, 1),
+            FlatStyle = FlatStyle.Flat,
+            BackColor = primary ? Blue : Color.White,
+            ForeColor = primary ? Color.White : Text,
+            UseVisualStyleBackColor = false
         };
         button.FlatAppearance.BorderColor = primary ? Blue : Border;
         return button;
@@ -47,7 +52,7 @@ internal sealed class SpaceCard : UserControl
         _itemCount = space.Items.Count;
         Margin = new Padding(0, 0, 0, 10);
         Padding = new Padding(12, 10, 12, 10);
-        BackColor = Color.White;
+        BackColor = Color.AntiqueWhite;
         ForeColor = DashboardStyle.Text;
         BorderStyle = BorderStyle.FixedSingle;
         AccessibleName = space.Name;
@@ -61,7 +66,10 @@ internal sealed class SpaceCard : UserControl
 
         _layout = new TableLayoutPanel
         {
-            ColumnCount = 1, RowCount = 3, Dock = DockStyle.Fill, Margin = Padding.Empty
+            ColumnCount = 1,
+            RowCount = 3,
+            Dock = DockStyle.Fill,
+            Margin = Padding.Empty
         };
         _layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         _layout.RowStyles.Add(new RowStyle(SizeType.Absolute, headerHeight));
@@ -70,23 +78,35 @@ internal sealed class SpaceCard : UserControl
 
         var header = new TableLayoutPanel
         {
-            ColumnCount = 2, Dock = DockStyle.Fill, Margin = Padding.Empty
+            ColumnCount = 2,
+            Dock = DockStyle.Fill,
+            Margin = Padding.Empty
         };
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 48));
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
         var tile = new Label
         {
-            Text = IconText(space.Icon), AutoSize = false, Width = 38, Height = 35,
-            BackColor = WorkspaceColor(space.Color), ForeColor = Color.White,
+            Text = IconText(space.Icon),
+            AutoSize = false,
+            Width = 38,
+            Height = 35,
+            BackColor = WorkspaceColor(space.Color),
+            ForeColor = Color.White,
             Font = new Font("Segoe UI Symbol", 13F, FontStyle.Bold),
-            TextAlign = ContentAlignment.MiddleCenter, Margin = Padding.Empty,
-            Anchor = AnchorStyles.Left, AccessibleName = $"{space.Icon} icon"
+            TextAlign = ContentAlignment.MiddleCenter,
+            Margin = Padding.Empty,
+            Anchor = AnchorStyles.Left,
+            AccessibleName = $"{space.Icon} icon"
         };
         var title = new Label
         {
-            Text = space.Name, Dock = DockStyle.Fill, AutoEllipsis = true,
-            TextAlign = ContentAlignment.MiddleLeft, UseMnemonic = false,
-            Font = new Font("Segoe UI", 13F, FontStyle.Bold), Margin = Padding.Empty
+            Text = space.Name,
+            Dock = DockStyle.Fill,
+            AutoEllipsis = true,
+            TextAlign = ContentAlignment.MiddleLeft,
+            UseMnemonic = false,
+            Font = new Font("Segoe UI", 13F, FontStyle.Bold),
+            Margin = Padding.Empty
         };
         header.Controls.Add(tile, 0, 0);
         header.Controls.Add(title, 1, 0);
@@ -94,8 +114,11 @@ internal sealed class SpaceCard : UserControl
 
         var actions = new FlowLayoutPanel
         {
-            FlowDirection = FlowDirection.LeftToRight, WrapContents = false,
-            Dock = DockStyle.Fill, Margin = Padding.Empty, TabStop = false
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = false,
+            Dock = DockStyle.Fill,
+            Margin = Padding.Empty,
+            TabStop = false
         };
         actions.Controls.Add(CreateButton("Launch", (_, _) => LaunchRequested?.Invoke(this, EventArgs.Empty), primary: true));
         actions.Controls.Add(CreateButton("Edit", (_, _) => EditRequested?.Invoke(this, EventArgs.Empty)));
@@ -108,9 +131,15 @@ internal sealed class SpaceCard : UserControl
 
         _details = new ListView
         {
-            Dock = DockStyle.Fill, View = View.Details, FullRowSelect = true, HeaderStyle = ColumnHeaderStyle.Nonclickable,
-            MultiSelect = false, Margin = new Padding(0, 4, 0, 0), BackColor = Color.White,
-            ForeColor = DashboardStyle.Text, AccessibleName = "Workspace items"
+            Dock = DockStyle.Fill,
+            View = View.Details,
+            FullRowSelect = true,
+            HeaderStyle = ColumnHeaderStyle.Nonclickable,
+            MultiSelect = false,
+            Margin = new Padding(0, 4, 0, 0),
+            BackColor = Color.White,
+            ForeColor = DashboardStyle.Text,
+            AccessibleName = "Workspace items"
         };
         _details.Columns.Add("Item");
         _details.Columns.Add("Type");

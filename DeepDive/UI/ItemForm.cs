@@ -1,4 +1,5 @@
 namespace DeepDive;
+// this is the form that allows you to add or edit an item in a dive
 
 internal sealed class ItemForm : Form
 {
@@ -13,7 +14,7 @@ internal sealed class ItemForm : Form
     private readonly CheckBox enabledBox = new()
     {
         AutoSize = true,
-        Text = "Open this action when the workspace launches",
+        Text = "Open this action when the Dive launches",
         Margin = new Padding(2, 11, 0, 8),
     };
     private readonly Label guidance = EditorUi.Note("");

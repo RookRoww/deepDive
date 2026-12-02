@@ -1,15 +1,18 @@
 namespace DeepDive;
-
+// this form is to set up the new Dive or edit an existing Dive
+// it should be styled the same as the mainForm
 public sealed class SpaceForm : Form
 {
     private static readonly (string Label, string Value)[] Colors =
     [
-        ("Ocean blue", "#2563EB"),
-        ("Forest green", "#16A34A"),
-        ("Violet", "#7C3AED"),
-        ("Amber", "#D97706"),
-        ("Red", "#DC2626"),
-        ("Slate", "#475569"),
+        ("Ocean blue", "#046997"),
+        ("Aqua green", "#097D51"),
+        ("Kelp green", "#394827"),
+        ("Butterfly fish yellow", "#DDA71F"),
+        ("Coral orange", "#CD672D"),
+        ("Salmon red", "#FA8072"),
+        ("Betta fish pink", "#FB5A80"),
+        ("Stone purple", "#5D5266"),
     ];
 
     private static readonly string[] Icons =
@@ -355,10 +358,10 @@ public sealed class SpaceForm : Form
 
 internal static class EditorUi
 {
-    internal static readonly Color Ink = Color.FromArgb(23, 38, 66);
+    internal static readonly Color Ink = DashboardStyle.Text;
     internal static readonly Color Muted = Color.FromArgb(71, 85, 105);
-    internal static readonly Color Background = Color.FromArgb(243, 246, 251);
-    internal static readonly Color Accent = Color.FromArgb(37, 99, 235);
+    internal static readonly Color Background = DashboardStyle.Background;
+    internal static readonly Color Accent = DashboardStyle.Blue;
     internal static readonly Color Error = Color.FromArgb(153, 27, 27);
 
     internal static void Configure(Form form, Size size, Size minimum, bool resizable)
@@ -390,6 +393,7 @@ internal static class EditorUi
         AutoSize = true,
         ForeColor = Muted,
         Margin = new Padding(0, 0, 0, 2),
+
     };
 
     internal static Label FieldLabel(string text) => new()
