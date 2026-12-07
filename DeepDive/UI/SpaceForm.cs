@@ -231,6 +231,8 @@ public sealed class SpaceForm : Form
                 : Colors[0].Value);
     }
 
+    private bool HasNoActions => Draft.Items.Count == 0;
+
     private void SaveDraft()
     {
         Draft.Name = nameBox.Text.Trim();
@@ -254,6 +256,11 @@ public sealed class SpaceForm : Form
             feedback.Visible = true;
             return;
         }
+
+        if (HasNoActions && MessageBox.Show(this, "Save this workspace without any actions?",
+            "Empty workspace", MessageBoxButtons.YesNo, MessageBoxIcon.Question,
+            MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            return;
 
         DialogResult = DialogResult.OK;
         Close();
