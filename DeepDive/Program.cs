@@ -114,9 +114,6 @@ internal static class Program
     private static bool ChooseProfile(RenderStore store)
     {
         var ownId = WindowsProfileId();
-        var ownName = store.ProfileName(ownId);
-        var own = new LocalProfile(ownId, ownName ?? Environment.UserName, ownName is null);
-        var choices = ProfilesOnComputer(store, own);
         using var form = new Form
         {
             Text = "Sign in to Deep Dive",
@@ -134,9 +131,8 @@ internal static class Program
             panel.Controls.Add(label);
             return label;
         }
-        AddLabel("Select your profile");
+        var status = AddLabel("Loading profiles...");
         var profiles = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, Width = 300 };
-        profiles.Items.AddRange(choices.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToArray());
         panel.Controls.Add(profiles);
         var prompt = AddLabel("Password");
         var password = new TextBox { Width = 300, UseSystemPasswordChar = true, MaxLength = 128 };
@@ -165,19 +161,46 @@ internal static class Program
         };
         password.TextChanged += (_, _) => Update();
         confirm.TextChanged += (_, _) => Update();
-        if (choices.Count == 1 && own.NeedsSetup) profiles.SelectedIndex = 0;
         Update();
-        submit.Click += (_, _) =>
+        panel.Enabled = false;
+        form.FormClosing += (_, e) => e.Cancel = !panel.Enabled && e.CloseReason == CloseReason.UserClosing;
+        form.Shown += async (_, _) =>
+        {
+            try
+            {
+                var choices = await Task.Run(() =>
+                {
+                    var name = store.ProfileName(ownId);
+                    return ProfilesOnComputer(store, new LocalProfile(ownId, name ?? Environment.UserName, name is null));
+                });
+                profiles.Items.AddRange(choices.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToArray());
+                if (choices.Count == 1 && choices[0].NeedsSetup) profiles.SelectedIndex = 0;
+                status.Text = "Select your profile";
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(form, ex.Message, "Could not load profiles");
+                form.DialogResult = DialogResult.Cancel;
+            }
+            finally { panel.Enabled = true; }
+        };
+        submit.Click += async (_, _) =>
         {
             if (profiles.SelectedItem is not LocalProfile selected) return;
             try
             {
-                store.SignIn(selected.Id, selected.Name, password.Text, selected.NeedsSetup);
+                panel.Enabled = false;
+                status.Text = "Signing in...";
+                var value = password.Text;
+                await Task.Run(() => store.SignIn(selected.Id, selected.Name, value, selected.NeedsSetup));
                 if (selected.NeedsSetup) PublishProfile(selected with { NeedsSetup = false });
+                panel.Enabled = true;
                 form.DialogResult = DialogResult.OK;
             }
-            catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException or TaskCanceledException or IOException or UnauthorizedAccessException)
+            catch (Exception ex)
             {
+                panel.Enabled = true;
+                status.Text = "Select your profile";
                 MessageBox.Show(form, ex.Message, "Could not sign in");
                 password.SelectAll();
                 password.Focus();

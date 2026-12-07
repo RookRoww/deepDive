@@ -6,7 +6,7 @@ internal sealed class SpaceService(IStore store)
 
     public Space EditDraft(Space space) => space.Copy();
 
-    public string? Validate(Space space)
+    public static string? ValidateFields(Space space)
     {
         string name = space.Name.Trim();
         if (name.Length is 0 or > 100)
@@ -18,6 +18,13 @@ internal sealed class SpaceService(IStore store)
                 return string.IsNullOrWhiteSpace(item.Name) ? error : $"{item.Name}: {error}";
         }
 
+        return null;
+    }
+
+    public string? Validate(Space space)
+    {
+        if (ValidateFields(space) is { } error) return error;
+        var name = space.Name.Trim();
         return store.GetSpaces().Any(other =>
             other.Id != space.Id && string.Equals(other.Name.Trim(), name, StringComparison.OrdinalIgnoreCase))
             ? "A workspace with this name already exists."

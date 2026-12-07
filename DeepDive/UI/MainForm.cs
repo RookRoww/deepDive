@@ -48,7 +48,7 @@ internal sealed class MainForm : Form
         _newButton = DashboardStyle.Button("New workspace", true);
         _newButton.Anchor = AnchorStyles.Right;
         _newButton.Margin = new Padding(0, 0, 0, 10);
-        _newButton.Click += (_, _) => EditSpace(null);
+        _newButton.Click += async (_, _) => await EditSpaceAsync(null);
         header.Controls.Add(heading, 0, 0);
         header.Controls.Add(_newButton, 1, 0);
         if (store is RenderStore remote)
@@ -98,7 +98,7 @@ internal sealed class MainForm : Form
             AutoSize = true, ForeColor = DashboardStyle.SecondaryText, Margin = new Padding(0, 12, 0, 0)
         };
         Controls.Add(content);
-        Shown += (_, _) => RefreshCards();
+        Shown += async (_, _) => await RefreshCardsAsync();
     }
 
     private bool SignInAgain(RenderStore remote)
@@ -118,15 +118,22 @@ internal sealed class MainForm : Form
         fields.Controls.Add(submit);
         prompt.Controls.Add(fields);
         prompt.AcceptButton = submit;
-        submit.Click += (_, _) =>
+        prompt.FormClosing += (_, e) => e.Cancel = !fields.Enabled;
+        submit.Click += async (_, _) =>
         {
             try
             {
-                remote.SignIn(remote.ProfileId, remote.ProfileNameForLogin, password.Text, false);
+                var value = password.Text;
+                fields.Enabled = false;
+                submit.Text = "Signing in...";
+                await Task.Run(() => remote.SignIn(remote.ProfileId, remote.ProfileNameForLogin, value, false));
+                fields.Enabled = true;
                 prompt.DialogResult = DialogResult.OK;
             }
             catch (Exception ex)
             {
+                fields.Enabled = true;
+                submit.Text = "Sign in";
                 MessageBox.Show(prompt, ex.Message, "Could not sign in");
                 password.SelectAll();
                 password.Focus();
@@ -135,7 +142,7 @@ internal sealed class MainForm : Form
         return prompt.ShowDialog(Form.ActiveForm ?? this) == DialogResult.OK;
     }
 
-    private void RefreshCards(bool savedWorkspace = false)
+    private async Task RefreshCardsAsync(bool savedWorkspace = false)
     {
         var expanded = _cards.Controls.OfType<SpaceCard>()
             .Where(card => card.Expanded)
@@ -145,7 +152,7 @@ internal sealed class MainForm : Form
         IReadOnlyList<Space> saved;
         try
         {
-            saved = _store.GetSpaces();
+            saved = await RunAsync(_store.GetSpaces);
         }
         catch (Exception ex)
         {
@@ -171,10 +178,10 @@ internal sealed class MainForm : Form
                 var space = ordered[index];
                 var position = index;
                 var card = new SpaceCard(space, expanded.Contains(space.Id), position > 0, position < ordered.Length - 1);
-                card.EditRequested += (_, _) => EditSpace(space);
-                card.DeleteRequested += (_, _) => DeleteSpace(space);
-                card.UpRequested += (_, _) => MoveSpace(ordered, position, position - 1);
-                card.DownRequested += (_, _) => MoveSpace(ordered, position, position + 1);
+                card.EditRequested += async (_, _) => await EditSpaceAsync(space);
+                card.DeleteRequested += async (_, _) => await DeleteSpaceAsync(space);
+                card.UpRequested += async (_, _) => await MoveSpaceAsync(ordered, position, position - 1);
+                card.DownRequested += async (_, _) => await MoveSpaceAsync(ordered, position, position + 1);
                 card.LaunchRequested += async (_, _) => await LaunchSpaceAsync(space);
                 _cards.Controls.Add(card);
             }
@@ -200,7 +207,7 @@ internal sealed class MainForm : Form
             card.Width = width;
     }
 
-    private void EditSpace(Space? space, int? focusItemId = null)
+    private async Task EditSpaceAsync(Space? space, int? focusItemId = null)
     {
         if (_busy)
             return;
@@ -208,14 +215,15 @@ internal sealed class MainForm : Form
         try
         {
             var draft = space is null ? _spaces.NewDraft() : _spaces.EditDraft(space);
-            using var editor = new SpaceForm(draft, _store.GetTypes(), CheckDraft, focusItemId);
+            using var editor = new SpaceForm(draft, await RunAsync(_store.GetTypes), SpaceService.ValidateFields, focusItemId);
             while (editor.ShowDialog(this) == DialogResult.OK)
             {
                 try
                 {
-                    _spaces.Save(editor.Draft);
+                    var pending = editor.Draft;
+                    await RunAsync(() => _spaces.Save(pending));
                     ShowSaved(editor.Draft.Name);
-                    RefreshCards(true);
+                    await RefreshCardsAsync(true);
                     break;
                 }
                 catch (Exception ex)
@@ -230,19 +238,16 @@ internal sealed class MainForm : Form
         }
     }
 
-    private string? CheckDraft(Space draft)
+    private async Task<T> RunAsync<T>(Func<T> work)
     {
-        try
-        {
-            return _spaces.Validate(draft);
-        }
-        catch (Exception ex)
-        {
-            return $"Could not validate the workspace. {ex.Message}";
-        }
+        SetBusy(true);
+        try { return await Task.Run(work); }
+        finally { SetBusy(false); }
     }
 
-    private void DeleteSpace(Space space)
+    private Task RunAsync(Action work) => RunAsync(() => { work(); return true; });
+
+    private async Task DeleteSpaceAsync(Space space)
     {
         if (_busy || MessageBox.Show(this, $"Delete the workspace “{space.Name}”?", "Delete workspace",
                 MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
@@ -250,8 +255,8 @@ internal sealed class MainForm : Form
 
         try
         {
-            _store.DeleteSpace(space.Id);
-            RefreshCards();
+            await RunAsync(() => _store.DeleteSpace(space.Id));
+            await RefreshCardsAsync();
         }
         catch (Exception ex)
         {
@@ -259,7 +264,7 @@ internal sealed class MainForm : Form
         }
     }
 
-    private void MoveSpace(Space[] visibleOrder, int from, int to)
+    private async Task MoveSpaceAsync(Space[] visibleOrder, int from, int to)
     {
         if (_busy || to < 0 || to >= visibleOrder.Length)
             return;
@@ -268,8 +273,8 @@ internal sealed class MainForm : Form
         (ids[from], ids[to]) = (ids[to], ids[from]);
         try
         {
-            _store.SaveOrder(ids);
-            RefreshCards();
+            await RunAsync(() => _store.SaveOrder(ids));
+            await RefreshCardsAsync();
         }
         catch (Exception ex)
         {
@@ -312,7 +317,7 @@ internal sealed class MainForm : Form
 
         using var summary = new ResultForm(space, results, saveWarning);
         if (summary.ShowDialog(this) == DialogResult.Retry)
-            EditSpace(space, summary.EditItemId);
+            await EditSpaceAsync(space, summary.EditItemId);
     }
 
     private void SetBusy(bool busy)
@@ -321,6 +326,7 @@ internal sealed class MainForm : Form
         _cards.Enabled = !busy;
         _newButton.Enabled = !busy;
         UseWaitCursor = busy;
+        Text = busy ? "Deep Dive - Working..." : "Deep Dive";
     }
 
     protected override void OnFormClosing(FormClosingEventArgs e)
