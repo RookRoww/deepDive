@@ -1,8 +1,5 @@
-DROP TABLE IF EXISTS LaunchResults;
-DROP TABLE IF EXISTS WorkspaceActions;
-DROP TABLE IF EXISTS Workspaces;
-DROP TABLE IF EXISTS Users;
-DROP TABLE IF EXISTS ActionTypes;
+-- Initial setup only. Existing tables cause the entire transaction to roll back.
+BEGIN;
 CREATE TABLE Users (
   UserId INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   WindowsUsername VARCHAR(100) NOT NULL UNIQUE,
@@ -64,3 +61,4 @@ VALUES ('APP', 'Application', 'Local .exe path'),
     'Document',
     'File path (.pdf, .docx, etc.)'
   );
+COMMIT;

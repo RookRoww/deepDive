@@ -24,7 +24,7 @@ The **Deep Dive LocalDB Test** launch profile connects using Windows authenticat
 
 Each Windows account imports into its own LocalDB instance. The app opens the existing database and uses it to save workspaces and launch results. Select **Deep Dive Demo** explicitly to use temporary in-memory storage.
 
-The scripts under `DeepDive/DatabaseScripts` target PostgreSQL. `setup.sql` drops existing project tables before creating them. Reserve it for a fresh or disposable database. `stored_procedures.sql` defines the server routines and `queries.sql` contains parameterized query examples.
+The scripts under `DeepDive/DatabaseScripts` target PostgreSQL. `setup.sql` creates tables in a new database. It stops if project tables already exist. `stored_procedures.sql` defines the server routines and `queries.sql` contains parameterized query examples.
 
 ## Project structure
 
