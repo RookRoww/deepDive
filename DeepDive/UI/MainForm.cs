@@ -8,6 +8,7 @@ internal sealed class MainForm : Form
     private readonly FlowLayoutPanel _cards;
     private readonly Button _newButton;
     private readonly Label _empty;
+    private readonly Label _status = new() { AutoSize = true, UseMnemonic = false, Visible = false };
     private bool _busy;
 
     public bool SwitchRequested { get; private set; }
@@ -27,10 +28,11 @@ internal sealed class MainForm : Form
 
         var content = new TableLayoutPanel
         {
-            ColumnCount = 1, RowCount = 3, Dock = DockStyle.Fill,
+            ColumnCount = 1, RowCount = 4, Dock = DockStyle.Fill,
             Padding = new Padding(22, 16, 22, 16)
         };
         content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         content.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
@@ -84,7 +86,8 @@ internal sealed class MainForm : Form
             WrapContents = false, Margin = Padding.Empty, TabStop = false
         };
         _cards.ClientSizeChanged += (_, _) => SizeCards();
-        content.Controls.Add(_cards, 0, 2);
+        content.Controls.Add(_status, 0, 2);
+        content.Controls.Add(_cards, 0, 3);
 
         _empty = new Label
         {
@@ -95,7 +98,7 @@ internal sealed class MainForm : Form
         Shown += (_, _) => RefreshCards();
     }
 
-    private void RefreshCards()
+    private void RefreshCards(bool savedWorkspace = false)
     {
         var expanded = _cards.Controls.OfType<SpaceCard>()
             .Where(card => card.Expanded)
@@ -109,11 +112,13 @@ internal sealed class MainForm : Form
         }
         catch (Exception ex)
         {
-            ShowError("Could not load the saved workspaces.", ex);
+            ShowError(savedWorkspace ? "Workspace saved, but the list could not refresh. Reopen Deep Dive to reload it."
+                : "Could not load the saved workspaces.", ex);
             return;
         }
 
         var ordered = saved.OrderBy(space => space.Order).ThenBy(space => space.Id).ToArray();
+        if (!savedWorkspace) _status.Visible = false;
         _cards.SuspendLayout();
         try
         {
@@ -144,6 +149,13 @@ internal sealed class MainForm : Form
         }
     }
 
+    private void ShowSaved(string name)
+    {
+        _status.Text = $"Saved workspace: {name}";
+        _status.MaximumSize = new Size(Math.Max(200, ClientSize.Width - 80), 0);
+        _status.Visible = true;
+    }
+
     private void SizeCards()
     {
         var width = Math.Max(100, _cards.ClientSize.Width - SystemInformation.VerticalScrollBarWidth - 2);
@@ -165,7 +177,8 @@ internal sealed class MainForm : Form
                 try
                 {
                     _spaces.Save(editor.Draft);
-                    RefreshCards();
+                    ShowSaved(editor.Draft.Name);
+                    RefreshCards(true);
                     break;
                 }
                 catch (Exception ex)
