@@ -99,19 +99,36 @@ internal static class Program
         }
     }
 
+    private static HashSet<Guid> ProfileIds(Guid ownId, string directory, out bool incomplete)
+    {
+        var ids = new HashSet<Guid> { ownId };
+        incomplete = false;
+        try
+        {
+            if (Directory.Exists(directory))
+                foreach (var file in Directory.EnumerateFiles(directory, "*.profile"))
+                    if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "D", out var id))
+                        ids.Add(id);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            incomplete = true;
+        }
+        return ids;
+    }
+
     private static (List<LocalProfile> Profiles, bool Incomplete) ProfilesOnComputer(
-        Func<Guid, string?> lookup, Guid ownId, string directory)
+        Func<Guid, string?> lookup, Guid ownId, string directory, string cache)
     {
         var choices = new List<LocalProfile>();
-        var seen = new HashSet<Guid>();
-        bool incomplete = false;
-        void Add(Guid id)
+        var ids = ProfileIds(ownId, directory, out var incomplete);
+        foreach (var id in ids)
         {
-            if (!seen.Add(id)) return;
             try
             {
                 var name = lookup(id);
-                if (name is { Length: > 0 })
+                CacheName(cache, id, name);
+                if (!string.IsNullOrWhiteSpace(name))
                 {
                     choices.Add(new LocalProfile(id, name));
                     if (id == ownId && !PublishProfile(id, directory)) incomplete = true;
@@ -123,20 +140,8 @@ internal static class Program
                 or InvalidOperationException or System.Text.Json.JsonException or IOException)
             {
                 incomplete = true;
+                if (CachedName(cache, id) is string saved) choices.Add(new LocalProfile(id, saved));
             }
-        }
-
-        Add(ownId);
-        try
-        {
-            if (Directory.Exists(directory))
-                foreach (var file in Directory.EnumerateFiles(directory, "*.profile"))
-                    if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "D", out var id))
-                        Add(id);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            incomplete = true;
         }
         if (choices.Count == 0) throw new InvalidOperationException("Could not load profiles. Check your connection and reopen Deep Dive.");
         return (choices, incomplete);
@@ -144,7 +149,52 @@ internal static class Program
 
     private static bool ChooseProfile(RenderStore store)
     {
-        var ownId = WindowsProfileId();
+        var authority = RenderStore.ServiceAddress().GetLeftPart(UriPartial.Authority);
+        var key = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(authority)));
+        var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Deep Dive", "ProfileNames", key);
+        // A cached sign-in can finish while public name lookups are still running.
+        using var lookup = new RenderStore();
+        return ShowProfiles(store, WindowsProfileId(), ProfileDirectory, cache, lookup.ProfileName);
+    }
+
+    private static string? CachedName(string cache, Guid id)
+    {
+        try
+        {
+            var file = new FileInfo(Path.Combine(cache, $"{id:D}.txt"));
+            if (!file.Exists || file.Length > 400) return null;
+            var name = File.ReadAllText(file.FullName);
+            return name.Length <= 100 && !string.IsNullOrWhiteSpace(name) && !name.Any(char.IsControl)
+                ? name : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+    }
+
+    private static void CacheName(string cache, Guid id, string? name)
+    {
+        try
+        {
+            var path = Path.Combine(cache, $"{id:D}.txt");
+            if (string.IsNullOrWhiteSpace(name))
+            {
+                if (File.Exists(path)) File.Delete(path);
+                return;
+            }
+            if (CachedName(cache, id) == name) return;
+            Directory.CreateDirectory(cache);
+            File.WriteAllText(path, name);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // A restricted Windows account can still sign in through Render.
+        }
+    }
+
+    private static bool ShowProfiles(RenderStore store, Guid ownId, string directory, string cache,
+        Func<Guid, string?> lookup)
+    {
         using var form = new Form
         {
             Text = "Sign in to Deep Dive",
@@ -184,50 +234,90 @@ internal static class Program
             submit.Enabled = selected is not null && password.TextLength > 0 &&
                 (!setup || (password.TextLength >= 12 && password.Text == confirm.Text));
         }
+        bool updating = false;
         profiles.SelectedIndexChanged += (_, _) =>
         {
+            if (updating) return;
             password.Clear();
             confirm.Clear();
             Update();
         };
         password.TextChanged += (_, _) => Update();
         confirm.TextChanged += (_, _) => Update();
-        Update();
-        panel.Enabled = false;
-        form.FormClosing += (_, e) => e.Cancel = !panel.Enabled && e.CloseReason == CloseReason.UserClosing;
-        form.Shown += async (_, _) =>
+        void Display(List<LocalProfile> choices, bool incomplete)
         {
+            var selected = profiles.SelectedItem as LocalProfile;
+            updating = true;
+            profiles.BeginUpdate();
             try
             {
-                var (choices, incomplete) = await Task.Run(() => ProfilesOnComputer(store.ProfileName, ownId, ProfileDirectory));
+                profiles.Items.Clear();
                 profiles.Items.AddRange(choices.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToArray());
-                if (choices.Count == 1 && choices[0].NeedsSetup) profiles.SelectedIndex = 0;
-                status.Text = incomplete ? "Some profiles could not be loaded or shared." : "Select your profile";
+                if (selected is not null && choices.Contains(selected))
+                    profiles.SelectedItem = selected;
+                else
+                {
+                    password.Clear();
+                    confirm.Clear();
+                    if (choices.Count == 1 && choices[0].NeedsSetup) profiles.SelectedIndex = 0;
+                }
+            }
+            finally
+            {
+                profiles.EndUpdate();
+                updating = false;
+            }
+            Update();
+            status.Text = incomplete ? "Some profiles could not be refreshed." : "Select your profile";
+        }
+
+        Update();
+        bool signingIn = false;
+        form.FormClosing += (_, e) => e.Cancel = signingIn && e.CloseReason == CloseReason.UserClosing;
+        form.Shown += async (_, _) =>
+        {
+            var cached = new List<LocalProfile>();
+            foreach (var id in ProfileIds(ownId, directory, out _))
+                if (CachedName(cache, id) is string name) cached.Add(new LocalProfile(id, name));
+            if (cached.Count > 0) Display(cached, false);
+            try
+            {
+                var (choices, incomplete) = await Task.Run(() => ProfilesOnComputer(lookup, ownId, directory, cache));
+                if (form.IsDisposed || !form.Visible || signingIn) return;
+                if (!cached.SequenceEqual(choices) || incomplete) Display(choices, incomplete);
             }
             catch (Exception ex)
             {
-                MessageBox.Show(form, ex.Message, "Could not load profiles");
-                form.DialogResult = DialogResult.Cancel;
+                if (form.IsDisposed || !form.Visible || signingIn) return;
+                if (cached.Count > 0) status.Text = "Showing saved names. Sign-in requires a connection.";
+                else
+                {
+                    MessageBox.Show(form, ex.Message, "Could not load profiles");
+                    form.DialogResult = DialogResult.Cancel;
+                }
             }
-            finally { panel.Enabled = true; }
         };
         submit.Click += async (_, _) =>
         {
             if (profiles.SelectedItem is not LocalProfile selected) return;
             try
             {
+                signingIn = true;
                 panel.Enabled = false;
                 status.Text = "Signing in...";
                 var value = password.Text;
                 await Task.Run(() => store.SignIn(selected.Id, selected.Name, value, selected.NeedsSetup));
-                if (selected.NeedsSetup && !await Task.Run(() => PublishProfile(selected.Id, ProfileDirectory)))
+                if (selected.NeedsSetup) CacheName(cache, selected.Id, selected.Name);
+                if (selected.NeedsSetup && !await Task.Run(() => PublishProfile(selected.Id, directory)))
                     MessageBox.Show(form, "Your profile was created. Other Windows users may not see it on this computer.",
                         "Profile saved", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                signingIn = false;
                 panel.Enabled = true;
                 form.DialogResult = DialogResult.OK;
             }
             catch (Exception ex)
             {
+                signingIn = false;
                 panel.Enabled = true;
                 status.Text = "Select your profile";
                 MessageBox.Show(form, ex.Message, "Could not sign in");
