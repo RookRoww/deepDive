@@ -8,10 +8,11 @@ internal static class RenderProbe
 {
     internal static async Task RunAsync()
     {
-        var configured = Environment.GetEnvironmentVariable("DEEPDIVE_API_URL");
-        if (!Uri.TryCreate(configured, UriKind.Absolute, out var service) || service.Scheme != Uri.UriSchemeHttps)
+        Uri service;
+        try { service = RenderStore.ServiceAddress(); }
+        catch (InvalidOperationException ex)
         {
-            MessageBox.Show("Set DEEPDIVE_API_URL to the public HTTPS address of the Deep Dive service.", "Render check");
+            MessageBox.Show(ex.Message, "Render check");
             return;
         }
 

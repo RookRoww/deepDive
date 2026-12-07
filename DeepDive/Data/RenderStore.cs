@@ -17,14 +17,19 @@ internal sealed class RenderStore : IStore, IDisposable
 
     public RenderStore() : this(new HttpClientHandler { AllowAutoRedirect = false }) { }
 
-    internal RenderStore(HttpMessageHandler handler)
+    internal static Uri ServiceAddress()
     {
         if (!Uri.TryCreate(Environment.GetEnvironmentVariable("DEEPDIVE_API_URL") ?? ServiceUrl, UriKind.Absolute,
                 out var address) || address.Scheme != Uri.UriSchemeHttps)
             throw new InvalidOperationException("Set DEEPDIVE_API_URL to the HTTPS address of the Deep Dive API.");
+        return address;
+    }
+
+    internal RenderStore(HttpMessageHandler handler)
+    {
         _client = new HttpClient(handler)
         {
-            BaseAddress = address,
+            BaseAddress = ServiceAddress(),
             Timeout = TimeSpan.FromSeconds(90)
         };
     }
