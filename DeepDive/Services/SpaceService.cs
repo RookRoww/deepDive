@@ -24,6 +24,8 @@ internal sealed class SpaceService(IStore store)
     public string? Validate(Space space)
     {
         if (ValidateFields(space) is { } error) return error;
+        // Render checks for duplicate names in the save transaction.
+        if (store is RenderStore) return null;
         var name = space.Name.Trim();
         return store.GetSpaces().Any(other =>
             other.Id != space.Id && string.Equals(other.Name.Trim(), name, StringComparison.OrdinalIgnoreCase))
