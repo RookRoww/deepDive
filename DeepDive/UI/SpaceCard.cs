@@ -120,7 +120,8 @@ internal sealed class SpaceCard : UserControl
             Margin = Padding.Empty,
             TabStop = false
         };
-        actions.Controls.Add(CreateButton("Launch", (_, _) => LaunchRequested?.Invoke(this, EventArgs.Empty), primary: true));
+        actions.Controls.Add(CreateButton("Launch", (_, _) => LaunchRequested?.Invoke(this, EventArgs.Empty),
+            enabled: space.Items.Any(action => action.Enabled), primary: true));
         actions.Controls.Add(CreateButton("Edit", (_, _) => EditRequested?.Invoke(this, EventArgs.Empty)));
         _detailsButton = CreateButton("Show actions", (_, _) => SetExpanded(!Expanded));
         actions.Controls.Add(_detailsButton);
