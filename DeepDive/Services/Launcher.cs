@@ -5,11 +5,13 @@ namespace DeepDive;
 
 internal sealed class Launcher
 {
-    private readonly Action<ProcessStartInfo> _start;
+    private readonly Func<ProcessStartInfo, int?> _start;
 
     public Launcher() : this(StartProcess) { }
 
-    internal Launcher(Action<ProcessStartInfo> start) => _start = start;
+    internal Launcher(Action<ProcessStartInfo> start) => _start = info => { start(info); return null; };
+
+    private Launcher(Func<ProcessStartInfo, int?> start) => _start = start;
 
     public IReadOnlyList<Result> Launch(Space space)
     {
@@ -43,12 +45,14 @@ internal sealed class Launcher
 
         try
         {
-            _start(new ProcessStartInfo
+            var exit = _start(new ProcessStartInfo
             {
                 FileName = type == "WEBSITE" ? new Uri(target).AbsoluteUri : target,
                 UseShellExecute = true,
                 WorkingDirectory = type == "APP" ? Path.GetDirectoryName(target) ?? "" : ""
             });
+            if (type == "APP" && exit is int code && code != 0)
+                return Outcome("EARLY_EXIT", $"Application exited immediately with code {code}.", true);
             return type == "WEBSITE"
                 ? Outcome("BROWSER_SENT", "Request sent to the default browser.")
                 : Outcome("REQUEST_SENT", "Launch request sent.");
@@ -61,8 +65,15 @@ internal sealed class Launcher
         }
     }
 
-    private static void StartProcess(ProcessStartInfo info)
+    private static int? StartProcess(ProcessStartInfo info)
     {
         using Process? process = Process.Start(info);
+        // A successful shell request may hand off to another instance without a process handle.
+        if (process is null || string.IsNullOrEmpty(info.WorkingDirectory)) return null;
+        try { return process.WaitForExit(300) ? process.ExitCode : null; }
+        catch (Exception ex) when (ex is InvalidOperationException or Win32Exception or NotSupportedException)
+        {
+            return null;
+        }
     }
 }
