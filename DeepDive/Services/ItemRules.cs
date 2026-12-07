@@ -9,7 +9,7 @@ internal static class ItemRules
     internal static string? Validate(Item item)
     {
         if (item.Name.Trim().Length is 0 or > 100)
-            return "Enter an item name between 1 and 100 characters.";
+            return "Enter an action name between 1 and 100 characters.";
 
         string target = item.Target.Trim();
         if (target.Length is 0 or > 1000)

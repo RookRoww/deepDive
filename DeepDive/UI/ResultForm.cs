@@ -45,8 +45,8 @@ internal sealed class ResultForm : Form
         var summary = new Label
         {
             Text = results.Count == 0
-                ? "This Dive has no enabled items to launch."
-                : $"{sent} {(sent == 1 ? "request" : "requests")} sent  •  {fixes} {(fixes == 1 ? "item needs" : "items need")} attention",
+                ? "This workspace has no enabled actions to launch."
+                : $"{sent} {(sent == 1 ? "request" : "requests")} sent  •  {fixes} {(fixes == 1 ? "action needs" : "actions need")} attention",
             AutoSize = true,
             ForeColor = DashboardStyle.SecondaryText,
             Margin = new Padding(0, 0, 0, 10)
@@ -90,7 +90,7 @@ internal sealed class ResultForm : Form
             Margin = Padding.Empty,
             AccessibleName = "Launch results"
         };
-        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Item", FillWeight = 29, SortMode = DataGridViewColumnSortMode.NotSortable });
+        grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Action", FillWeight = 29, SortMode = DataGridViewColumnSortMode.NotSortable });
         grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Status", FillWeight = 25, SortMode = DataGridViewColumnSortMode.NotSortable });
         grid.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Details", FillWeight = 46, SortMode = DataGridViewColumnSortMode.NotSortable });
         grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
@@ -101,7 +101,7 @@ internal sealed class ResultForm : Form
         var firstIssue = -1;
         foreach (var result in results)
         {
-            var itemName = names.GetValueOrDefault(result.ItemId, "Dive item");
+            var itemName = names.GetValueOrDefault(result.ItemId, "Workspace action");
             var index = grid.Rows.Add(itemName, result.NeedsFix ? "Needs attention" : "Request sent", result.Message);
             grid.Rows[index].Tag = result;
             if (result.NeedsFix && firstIssue < 0)
@@ -120,8 +120,8 @@ internal sealed class ResultForm : Form
         var close = DashboardStyle.Button("Close");
         close.DialogResult = DialogResult.OK;
         CancelButton = close;
-        var edit = DashboardStyle.Button("Edit Dive", true);
-        var repair = DashboardStyle.Button("Edit selected item");
+        var edit = DashboardStyle.Button("Edit workspace", true);
+        var repair = DashboardStyle.Button("Edit selected action");
         edit.Click += (_, _) => DialogResult = DialogResult.Retry;
         repair.Click += (_, _) =>
         {

@@ -14,7 +14,7 @@ internal sealed class ItemForm : Form
     private readonly CheckBox enabledBox = new()
     {
         AutoSize = true,
-        Text = "Open this action when the Dive launches",
+        Text = "Open this action when the workspace launches",
         Margin = new Padding(2, 11, 0, 8),
     };
     private readonly Label guidance = EditorUi.Note("");
@@ -47,7 +47,7 @@ internal sealed class ItemForm : Form
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         Controls.Add(root);
         root.Controls.Add(EditorUi.Heading(Text), 0, 0);
-        root.Controls.Add(EditorUi.Note("Set the type and location Deep Dive should open."), 0, 1);
+        root.Controls.Add(EditorUi.Note("Apply the action, then save the workspace to keep it."), 0, 1);
         root.Controls.Add(BuildFields(), 0, 2);
 
         feedback.Visible = false;

@@ -122,7 +122,7 @@ internal sealed class SpaceCard : UserControl
         };
         actions.Controls.Add(CreateButton("Launch", (_, _) => LaunchRequested?.Invoke(this, EventArgs.Empty), primary: true));
         actions.Controls.Add(CreateButton("Edit", (_, _) => EditRequested?.Invoke(this, EventArgs.Empty)));
-        _detailsButton = CreateButton("Show items", (_, _) => SetExpanded(!Expanded));
+        _detailsButton = CreateButton("Show actions", (_, _) => SetExpanded(!Expanded));
         actions.Controls.Add(_detailsButton);
         actions.Controls.Add(CreateButton("Move up", (_, _) => UpRequested?.Invoke(this, EventArgs.Empty), enabled: canMoveUp));
         actions.Controls.Add(CreateButton("Move down", (_, _) => DownRequested?.Invoke(this, EventArgs.Empty), enabled: canMoveDown));
@@ -139,7 +139,7 @@ internal sealed class SpaceCard : UserControl
             Margin = new Padding(0, 4, 0, 0),
             BackColor = Color.White,
             ForeColor = DashboardStyle.Text,
-            AccessibleName = "Workspace items"
+            AccessibleName = "Workspace actions"
         };
         _details.Columns.Add("Item");
         _details.Columns.Add("Type");
@@ -167,7 +167,7 @@ internal sealed class SpaceCard : UserControl
     private void SetExpanded(bool expanded)
     {
         Expanded = expanded;
-        _detailsButton.Text = expanded ? "Hide items" : $"Show items ({_itemCount})";
+        _detailsButton.Text = expanded ? "Hide actions" : $"Show actions ({_itemCount})";
         _details.Visible = expanded;
         _layout.RowStyles[2].Height = expanded ? _detailsHeight : 0;
         Height = _baseHeight + (expanded ? _detailsHeight : 0);
