@@ -132,9 +132,10 @@ internal sealed class ItemForm : Form
 
     private void UpdateTargetMode()
     {
-        browse.Enabled = SelectedTypeCode is "APP" or "FOLDER";
+        browse.Enabled = SelectedTypeCode is "APP" or "FOLDER" or "DOCUMENT";
         guidance.Text = SelectedTypeCode switch
         {
+            "DOCUMENT" => "Select a PDF, TXT, DOCX, XLSX or PPTX file.",
             "APP" => "Select a local .exe file.",
             "FOLDER" => "Select a local folder.",
             "WEBSITE" => "Enter a full web address starting with https:// or http://.",
@@ -144,12 +145,13 @@ internal sealed class ItemForm : Form
 
     private void BrowseTarget()
     {
-        if (SelectedTypeCode == "APP")
+        if (SelectedTypeCode is "APP" or "DOCUMENT")
         {
             using var dialog = new OpenFileDialog
             {
-                Title = "Select an application",
-                Filter = "Applications (*.exe)|*.exe",
+                Title = SelectedTypeCode == "APP" ? "Select an application" : "Select a document",
+                Filter = SelectedTypeCode == "APP" ? "Applications (*.exe)|*.exe"
+                    : "Documents|*.pdf;*.txt;*.docx;*.xlsx;*.pptx",
                 CheckFileExists = true,
                 CheckPathExists = true,
             };

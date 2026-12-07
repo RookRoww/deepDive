@@ -4,7 +4,7 @@ internal static class ItemRules
 {
     internal static string Code(ItemType type) => type.Code.Trim().ToUpperInvariant();
 
-    internal static bool IsSupported(ItemType type) => Code(type) is "APP" or "FOLDER" or "WEBSITE";
+    internal static bool IsSupported(ItemType type) => Code(type) is "APP" or "FOLDER" or "WEBSITE" or "DOCUMENT";
 
     internal static string? Validate(Item item)
     {
@@ -20,13 +20,16 @@ internal static class ItemRules
             "APP" when !IsLocalPath(target) ||
                 !string.Equals(Path.GetExtension(target), ".exe", StringComparison.OrdinalIgnoreCase)
                 => "Choose a full path to a local .exe file.",
+            "DOCUMENT" when !IsLocalPath(target) || Path.GetExtension(target).ToLowerInvariant()
+                is not (".pdf" or ".txt" or ".docx" or ".xlsx" or ".pptx")
+                => "Choose a local PDF, text, Word, Excel or PowerPoint file.",
             "FOLDER" when !IsLocalPath(target) => "Choose a full path to a local folder.",
             "WEBSITE" when !Uri.TryCreate(target, UriKind.Absolute, out Uri? uri) ||
                 (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps) ||
                 string.IsNullOrEmpty(uri.Host)
                 => "Enter a complete web address starting with http:// or https://.",
-            "APP" or "FOLDER" or "WEBSITE" => null,
-            _ => "Choose Application, Folder, or Website."
+            "APP" or "FOLDER" or "WEBSITE" or "DOCUMENT" => null,
+            _ => "Choose Application, Folder, Website or Document."
         };
     }
 

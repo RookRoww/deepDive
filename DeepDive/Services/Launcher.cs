@@ -36,6 +36,8 @@ internal sealed class Launcher
             return Outcome("SELF_LAUNCH", "Deep Dive is already open. Choose another application.", true);
         if (type == "APP" && !File.Exists(target))
             return Outcome("NOT_FOUND", "Application file not found or inaccessible.", true);
+        if (type == "DOCUMENT" && !File.Exists(target))
+            return Outcome("NOT_FOUND", "Document not found or inaccessible.", true);
         if (type == "FOLDER" && !Directory.Exists(target))
             return Outcome("NOT_FOUND", "Folder not found or inaccessible.", true);
 

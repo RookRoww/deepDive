@@ -6,7 +6,8 @@ public sealed class SessionStore : IStore
     [
         new(1, "APP", "Application", "Local executable (.exe)"),
         new(2, "FOLDER", "Folder", "Local folder path"),
-        new(3, "WEBSITE", "Website", "HTTP or HTTPS address")
+        new(3, "WEBSITE", "Website", "HTTP or HTTPS address"),
+        new(4, "DOCUMENT", "Document", "PDF, TXT, DOCX, XLSX or PPTX")
     ]);
 
     private readonly Dictionary<int, Space> spaces = new();

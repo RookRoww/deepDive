@@ -94,7 +94,7 @@ internal sealed class MainForm : Form
 
         _empty = new Label
         {
-            Text = "Create a workspace to group the apps, folders, and websites you open together.",
+            Text = "Create a workspace to group the apps, folders, documents, and websites you open together.",
             AutoSize = true, ForeColor = DashboardStyle.SecondaryText, Margin = new Padding(0, 12, 0, 0)
         };
         Controls.Add(content);
