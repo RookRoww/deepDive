@@ -31,6 +31,9 @@ internal sealed class Launcher
 
         string target = item.Target.Trim();
         string type = ItemRules.Code(item.Type);
+        if (type == "APP" && string.Equals(Path.GetFullPath(target), Environment.ProcessPath,
+            StringComparison.OrdinalIgnoreCase))
+            return Outcome("SELF_LAUNCH", "Deep Dive is already open. Choose another application.", true);
         if (type == "APP" && !File.Exists(target))
             return Outcome("NOT_FOUND", "Application file not found or inaccessible.", true);
         if (type == "FOLDER" && !Directory.Exists(target))
