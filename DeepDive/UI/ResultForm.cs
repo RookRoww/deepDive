@@ -120,7 +120,7 @@ internal sealed class ResultForm : Form
         var close = DashboardStyle.Button("Close");
         close.DialogResult = DialogResult.OK;
         CancelButton = close;
-        var edit = DashboardStyle.Button("Edit workspace", true);
+        var edit = DashboardStyle.Button("Edit Dive", true);
         var repair = DashboardStyle.Button("Edit selected action");
         edit.Click += (_, _) => DialogResult = DialogResult.Retry;
         repair.Click += (_, _) =>
