@@ -11,12 +11,18 @@ internal sealed class RenderStore : IStore, IDisposable
 
     private const string ServiceUrl = "https://deepdive-api-r9k9.onrender.com";
 
-    public RenderStore()
+    internal Func<bool>? RenewSession { get; set; }
+    internal Guid ProfileId { get; private set; }
+    internal string ProfileNameForLogin { get; private set; } = "";
+
+    public RenderStore() : this(new HttpClientHandler { AllowAutoRedirect = false }) { }
+
+    internal RenderStore(HttpMessageHandler handler)
     {
         if (!Uri.TryCreate(Environment.GetEnvironmentVariable("DEEPDIVE_API_URL") ?? ServiceUrl, UriKind.Absolute,
                 out var address) || address.Scheme != Uri.UriSchemeHttps)
             throw new InvalidOperationException("Set DEEPDIVE_API_URL to the HTTPS address of the Deep Dive API.");
-        _client = new HttpClient(new HttpClientHandler { AllowAutoRedirect = false })
+        _client = new HttpClient(handler)
         {
             BaseAddress = address,
             Timeout = TimeSpan.FromSeconds(90)
@@ -38,6 +44,8 @@ internal sealed class RenderStore : IStore, IDisposable
         using var response = SendRequest(request);
         var session = response.Content.ReadFromJsonAsync<ProfileSession>().GetAwaiter().GetResult();
         if (string.IsNullOrEmpty(session?.Token)) throw new InvalidOperationException("Sign-in failed.");
+        ProfileId = id;
+        ProfileNameForLogin = name;
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", session.Token);
     }
 
@@ -46,13 +54,13 @@ internal sealed class RenderStore : IStore, IDisposable
 
     public void SaveSpace(Space space)
     {
-        using var response = Send(HttpMethod.Post, "/spaces", JsonContent.Create(space));
+        using var response = Send(HttpMethod.Post, "/spaces", space);
         space.Id = response.Content.ReadFromJsonAsync<SavedSpace>().GetAwaiter().GetResult()!.Id;
     }
 
     public void DeleteSpace(int id) { using var response = Send(HttpMethod.Delete, $"/spaces/{id}"); }
-    public void SaveOrder(IReadOnlyList<int> ids) { using var response = Send(HttpMethod.Put, "/order", JsonContent.Create(ids)); }
-    public void SaveResults(IReadOnlyList<Result> results) { using var response = Send(HttpMethod.Post, "/results", JsonContent.Create(results)); }
+    public void SaveOrder(IReadOnlyList<int> ids) { using var response = Send(HttpMethod.Put, "/order", ids); }
+    public void SaveResults(IReadOnlyList<Result> results) { using var response = Send(HttpMethod.Post, "/results", results); }
 
     private sealed record ProfileInfo(string? Name);
     private sealed record ProfileSession(string Token);
@@ -65,11 +73,23 @@ internal sealed class RenderStore : IStore, IDisposable
             ?? throw new InvalidOperationException("The service returned an empty response.");
     }
 
-    private HttpResponseMessage Send(HttpMethod method, string path, HttpContent? content = null)
+    private HttpResponseMessage Send<T>(HttpMethod method, string path, T body) =>
+        Send(method, path, () => JsonContent.Create(body));
+
+    private HttpResponseMessage Send(HttpMethod method, string path, Func<HttpContent>? content = null)
     {
-        using var request = new HttpRequestMessage(method, path) { Content = content };
-        return SendRequest(request);
+        for (int attempt = 0; ; attempt++)
+        {
+            using var request = new HttpRequestMessage(method, path) { Content = content?.Invoke() };
+            try { return SendRequest(request); }
+            catch (SessionExpiredException) when (attempt == 0 && RenewSession is not null)
+            {
+                if (!RenewSession()) throw;
+            }
+        }
     }
+
+    private sealed class SessionExpiredException() : InvalidOperationException("Sign in again to continue.");
 
     private HttpResponseMessage SendRequest(HttpRequestMessage request)
     {
@@ -78,6 +98,9 @@ internal sealed class RenderStore : IStore, IDisposable
             return response;
         using (response)
         {
+            if (response.StatusCode == System.Net.HttpStatusCode.Unauthorized &&
+                request.RequestUri?.AbsolutePath.StartsWith("/profiles/", StringComparison.Ordinal) != true)
+                throw new SessionExpiredException();
             string detail = response.ReasonPhrase ?? "Request failed";
             if (response.Content.Headers.ContentType?.MediaType == "application/json")
             {

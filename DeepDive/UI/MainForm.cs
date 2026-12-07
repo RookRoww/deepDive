@@ -51,8 +51,11 @@ internal sealed class MainForm : Form
         _newButton.Click += (_, _) => EditSpace(null);
         header.Controls.Add(heading, 0, 0);
         header.Controls.Add(_newButton, 1, 0);
-        if (store is RenderStore)
+        if (store is RenderStore remote)
         {
+            remote.RenewSession = () => InvokeRequired
+                ? (bool)Invoke(new Func<bool>(() => SignInAgain(remote)))!
+                : SignInAgain(remote);
             header.ColumnCount = 3;
             header.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
             var switchProfile = DashboardStyle.Button("Switch profile", false);
@@ -96,6 +99,40 @@ internal sealed class MainForm : Form
         };
         Controls.Add(content);
         Shown += (_, _) => RefreshCards();
+    }
+
+    private bool SignInAgain(RenderStore remote)
+    {
+        using var prompt = new Form
+        {
+            Text = "Session expired", StartPosition = FormStartPosition.CenterParent,
+            FormBorderStyle = FormBorderStyle.FixedDialog, MaximizeBox = false, MinimizeBox = false,
+            AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink
+        };
+        var fields = new FlowLayoutPanel { FlowDirection = FlowDirection.TopDown, AutoSize = true,
+            WrapContents = false, Padding = new Padding(16), Dock = DockStyle.Fill };
+        var password = new TextBox { UseSystemPasswordChar = true, MaxLength = 128, Width = 280 };
+        var submit = new Button { Text = "Sign in", AutoSize = true };
+        fields.Controls.Add(new Label { Text = $"Password for {remote.ProfileNameForLogin}", AutoSize = true, UseMnemonic = false });
+        fields.Controls.Add(password);
+        fields.Controls.Add(submit);
+        prompt.Controls.Add(fields);
+        prompt.AcceptButton = submit;
+        submit.Click += (_, _) =>
+        {
+            try
+            {
+                remote.SignIn(remote.ProfileId, remote.ProfileNameForLogin, password.Text, false);
+                prompt.DialogResult = DialogResult.OK;
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show(prompt, ex.Message, "Could not sign in");
+                password.SelectAll();
+                password.Focus();
+            }
+        };
+        return prompt.ShowDialog(Form.ActiveForm ?? this) == DialogResult.OK;
     }
 
     private void RefreshCards(bool savedWorkspace = false)
