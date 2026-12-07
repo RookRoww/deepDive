@@ -56,7 +56,8 @@ public sealed class SpaceForm : Form
 
     protected override void OnFormClosing(FormClosingEventArgs e)
     {
-        if (DialogResult != DialogResult.OK && e.CloseReason == CloseReason.UserClosing && HasChanges &&
+        if (DialogResult != DialogResult.OK && (e.CloseReason is CloseReason.UserClosing or CloseReason.None) &&
+            HasChanges &&
             MessageBox.Show(this, "Discard your changes? Use Save workspace to keep them.",
                 "Unsaved changes", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
                 MessageBoxDefaultButton.Button2) != DialogResult.Yes)
