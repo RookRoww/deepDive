@@ -99,21 +99,47 @@ internal static class Program
         }
     }
 
-    private static List<LocalProfile> ProfilesOnComputer(RenderStore store, LocalProfile own)
+    private static (List<LocalProfile> Profiles, bool Incomplete) ProfilesOnComputer(
+        Func<Guid, string?> lookup, Guid ownId, string directory)
     {
-        var choices = new List<LocalProfile> { own };
-        if (!own.NeedsSetup) PublishProfile(own.Id, ProfileDirectory);
-        if (!Directory.Exists(ProfileDirectory)) return choices;
-        var seen = new HashSet<Guid> { own.Id };
-        foreach (var file in Directory.EnumerateFiles(ProfileDirectory, "*.profile"))
+        var choices = new List<LocalProfile>();
+        var seen = new HashSet<Guid>();
+        bool incomplete = false;
+        void Add(Guid id)
         {
-            if (!Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "D", out var id) || !seen.Add(id))
-                continue;
-            // The server supplies the display name and checks the selected profile's password.
-            if (store.ProfileName(id) is { Length: > 0 } name)
-                choices.Add(new LocalProfile(id, name));
+            if (!seen.Add(id)) return;
+            try
+            {
+                var name = lookup(id);
+                if (name is { Length: > 0 })
+                {
+                    choices.Add(new LocalProfile(id, name));
+                    if (id == ownId && !PublishProfile(id, directory)) incomplete = true;
+                }
+                else if (id == ownId)
+                    choices.Add(new LocalProfile(id, Environment.UserName, true));
+            }
+            catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException
+                or InvalidOperationException or System.Text.Json.JsonException or IOException)
+            {
+                incomplete = true;
+            }
         }
-        return choices;
+
+        Add(ownId);
+        try
+        {
+            if (Directory.Exists(directory))
+                foreach (var file in Directory.EnumerateFiles(directory, "*.profile"))
+                    if (Guid.TryParseExact(Path.GetFileNameWithoutExtension(file), "D", out var id))
+                        Add(id);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            incomplete = true;
+        }
+        if (choices.Count == 0) throw new InvalidOperationException("Could not load profiles. Check your connection and reopen Deep Dive.");
+        return (choices, incomplete);
     }
 
     private static bool ChooseProfile(RenderStore store)
@@ -173,14 +199,10 @@ internal static class Program
         {
             try
             {
-                var choices = await Task.Run(() =>
-                {
-                    var name = store.ProfileName(ownId);
-                    return ProfilesOnComputer(store, new LocalProfile(ownId, name ?? Environment.UserName, name is null));
-                });
+                var (choices, incomplete) = await Task.Run(() => ProfilesOnComputer(store.ProfileName, ownId, ProfileDirectory));
                 profiles.Items.AddRange(choices.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ToArray());
                 if (choices.Count == 1 && choices[0].NeedsSetup) profiles.SelectedIndex = 0;
-                status.Text = "Select your profile";
+                status.Text = incomplete ? "Some profiles could not be loaded or shared." : "Select your profile";
             }
             catch (Exception ex)
             {
