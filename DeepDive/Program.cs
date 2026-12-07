@@ -83,21 +83,26 @@ internal static class Program
     private static string ProfileDirectory => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.CommonDocuments), "Deep Dive", "Profiles");
 
-    private static void PublishProfile(LocalProfile profile)
+    private static bool PublishProfile(Guid id, string directory)
     {
-        Directory.CreateDirectory(ProfileDirectory);
-        var path = Path.Combine(ProfileDirectory, $"{profile.Id:D}.profile");
         try
         {
+            Directory.CreateDirectory(directory);
+            var path = Path.Combine(directory, $"{id:D}.profile");
+            if (File.Exists(path)) return true;
             using var marker = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.Read);
+            return true;
         }
-        catch (IOException) when (File.Exists(path)) { }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
     }
 
     private static List<LocalProfile> ProfilesOnComputer(RenderStore store, LocalProfile own)
     {
         var choices = new List<LocalProfile> { own };
-        if (!own.NeedsSetup) PublishProfile(own);
+        if (!own.NeedsSetup) PublishProfile(own.Id, ProfileDirectory);
         if (!Directory.Exists(ProfileDirectory)) return choices;
         var seen = new HashSet<Guid> { own.Id };
         foreach (var file in Directory.EnumerateFiles(ProfileDirectory, "*.profile"))
@@ -193,7 +198,9 @@ internal static class Program
                 status.Text = "Signing in...";
                 var value = password.Text;
                 await Task.Run(() => store.SignIn(selected.Id, selected.Name, value, selected.NeedsSetup));
-                if (selected.NeedsSetup) PublishProfile(selected with { NeedsSetup = false });
+                if (selected.NeedsSetup && !await Task.Run(() => PublishProfile(selected.Id, ProfileDirectory)))
+                    MessageBox.Show(form, "Your profile was created. Other Windows users may not see it on this computer.",
+                        "Profile saved", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 panel.Enabled = true;
                 form.DialogResult = DialogResult.OK;
             }
