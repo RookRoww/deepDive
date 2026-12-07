@@ -55,7 +55,7 @@ internal sealed class ItemForm : Form
         feedback.MaximumSize = new Size(ClientSize.Width - 48, 0);
         root.Controls.Add(feedback, 0, 3);
 
-        var footer = EditorUi.Footer(out var cancel, out var save, "Save action");
+        var footer = EditorUi.Footer(out var cancel, out var save, "Apply action");
         root.Controls.Add(footer, 0, 4);
         CancelButton = cancel;
         AcceptButton = save;

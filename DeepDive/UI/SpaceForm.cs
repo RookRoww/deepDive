@@ -46,6 +46,24 @@ public sealed class SpaceForm : Form
         Margin = new Padding(0, 6, 0, 4),
     };
 
+    private readonly string original;
+    private string Snapshot() => System.Text.Json.JsonSerializer.Serialize(new
+    {
+        nameBox.Text, Color = colorBox.SelectedIndex, Icon = iconBox.SelectedIndex, Draft.Items
+    });
+
+    private bool HasChanges => Snapshot() != original;
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (DialogResult != DialogResult.OK && e.CloseReason == CloseReason.UserClosing && HasChanges &&
+            MessageBox.Show(this, "Discard your changes? Use Save workspace to keep them.",
+                "Unsaved changes", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+            e.Cancel = true;
+        base.OnFormClosing(e);
+    }
+
     public Space Draft { get; }
 
     public SpaceForm(
@@ -127,6 +145,7 @@ public sealed class SpaceForm : Form
         nameBox.Text = Draft.Name;
         LoadAppearance();
         RefreshActions();
+        original = Snapshot();
         Shown += (_, _) =>
         {
             FitTargetColumn();
